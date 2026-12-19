@@ -66,6 +66,23 @@ button:active{transform:scale(.97)}
 body.pres #btns{bottom:calc(22px + env(safe-area-inset-bottom))}
 body.pres #joy,body.pres #bCal,body.pres #radar{display:none}
 #det{position:absolute;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);font-size:12px;opacity:.75;text-shadow:0 1px 3px #000;white-space:nowrap}
+#rot{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:30px;text-align:center;background:rgba(8,12,26,.94)}
+#rot svg{width:110px;animation:spin 2.2s ease-in-out infinite}
+@keyframes spin{0%,25%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+@media (orientation:portrait){body.playing #rot{display:flex}}
+@media (orientation:landscape){
+  #fire{top:auto;bottom:calc(50% - 60px);right:max(20px,env(safe-area-inset-right));width:110px;height:110px;font-size:18px}
+  #aim{top:auto;bottom:calc(50% - 40px);left:max(20px,env(safe-area-inset-left));width:84px;height:84px}
+  body.pres #btns{left:max(20px,env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom))}
+  #joy{left:max(20px,env(safe-area-inset-left))}
+  body:not(.pres) #aim{bottom:calc(14px + 150px)}
+  body:not(.pres) #btns{display:none}
+  #gun{right:auto;left:50%;width:min(36vw,58vh);bottom:-6%}
+  #ammo{right:max(150px,calc(env(safe-area-inset-right) + 140px));bottom:calc(16px + env(safe-area-inset-bottom))}
+  #top{left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right))}
+  #radar{left:auto;right:max(150px,calc(env(safe-area-inset-right) + 140px));top:calc(max(10px,env(safe-area-inset-top)) + 40px);width:80px;height:80px}
+  #help{display:none}
+}
 #help{position:absolute;right:14px;top:calc(max(10px,env(safe-area-inset-top)) + 48px);font-size:12px;opacity:.7;text-align:right;text-shadow:0 1px 3px #000}
 </style>
 </head>
@@ -106,6 +123,12 @@ body.pres #joy,body.pres #bCal,body.pres #radar{display:none}
   </svg>
 </div>
 
+<div id="rot">
+  <svg viewBox="0 0 60 100" fill="none" stroke="#22e3ff" stroke-width="5"><rect x="5" y="5" width="50" height="90" rx="9"/><line x1="22" y1="83" x2="38" y2="83"/></svg>
+  <h1 style="font-size:30px">Vire o celular</h1>
+  <p>O Duelo AR é jogado deitado, com as duas mãos: o polegar direito atira (FIRE) e o esquerdo mira (AIM).</p>
+  <p class="small">Se a tela não girar, desative o bloqueio de rotação do celular.</p>
+</div>
 <div id="ctrl" class="hide">
   <div id="joy"><div id="knob"></div></div>
   <button id="fire">FIRE</button>
@@ -205,8 +228,16 @@ function sfx(kind){
 const buzz = ms => { try{ navigator.vibrate && navigator.vibrate(ms); }catch(e){} };
 
 /* ---------- permissions ---------- */
+function landscape(){
+  // Android/Chrome: fullscreen + orientation lock. iOS ignores this; the "Vire o celular" screen covers it.
+  try{
+    const el = document.documentElement, fs = el.requestFullscreen || el.webkitRequestFullscreen;
+    const p = fs && fs.call(el, {navigationUI:'hide'});
+    Promise.resolve(p).then(()=>screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(()=>{});
+  }catch(e){}
+}
 async function perms(){
-  audio();
+  audio(); landscape();
   const jobs = [];
   if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function')
     jobs.push(DeviceOrientationEvent.requestPermission().catch(()=>'denied'));
@@ -271,12 +302,12 @@ function onData(m){
 function start(){
   show(null); $('hud').classList.remove('hide'); $('ctrl').classList.remove('hide');
   $('meName').textContent = me.name; $('foeName').textContent = foe.name;
-  document.body.classList.toggle('pres', mode==='p');
+  document.body.classList.toggle('pres', mode==='p'); document.body.classList.add('playing');
   if (mode==='p'){ $('help').innerHTML = 'Mire na pessoa e aperte FIRE<br>AIM dá zoom'; initDetector(); }
   playing = true; resetMatch(); requestAnimationFrame(loop);
   setTimeout(()=>$('help').classList.add('hide'), 8000);
 }
-function stop(){ playing = false; $('hud').classList.add('hide'); $('ctrl').classList.add('hide'); }
+function stop(){ playing = false; document.body.classList.remove('playing'); $('hud').classList.add('hide'); $('ctrl').classList.add('hide'); }
 function spawn(){
   const s = SPAWNS[role], o = SPAWNS[1-role];
   me.x = s[0] + (Math.random()-.5)*4; me.z = s[1]; me.yaw0 = s[2];
